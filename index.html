@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MODA — Kiyim Bozori</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --surface2: #1a1a1a;
+    --border: #2a2a2a;
+    --accent: #c8a96e;
+    --accent2: #e8c98e;
+    --text: #f0ede8;
+    --text2: #8a8680;
+    --danger: #e05555;
+    --success: #55b055;
+    --radius: 14px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'DM Sans',sans-serif; min-height:100vh; overflow-x:hidden; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width:6px; }
+  ::-webkit-scrollbar-track { background:var(--bg); }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+
+  /* TOAST */
+  #toast { position:fixed; top:24px; right:24px; z-index:9999; display:flex; flex-direction:column; gap:10px; }
+  .toast-item { background:var(--surface2); border:1px solid var(--border); border-left:3px solid var(--accent); padding:14px 20px; border-radius:var(--radius); font-size:14px; animation:slideIn .3s ease; max-width:320px; }
+  .toast-item.error { border-left-color:var(--danger); }
+  .toast-item.success { border-left-color:var(--success); }
+  @keyframes slideIn { from{transform:translateX(100%);opacity:0} to{transform:translateX(0);opacity:1} }
+
+  /* NAV */
+  nav { position:fixed; top:0; left:0; right:0; z-index:100; background:rgba(10,10,10,.92); backdrop-filter:blur(20px); border-bottom:1px solid var(--border); }
+  .nav-inner { max-width:1400px; margin:0 auto; padding:0 24px; height:64px; display:flex; align-items:center; justify-content:space-between; }
+  .logo { font-family:'Playfair Display',serif; font-size:26px; font-weight:900; color:var(--accent); letter-spacing:4px; cursor:pointer; }
+  .nav-links { display:flex; gap:8px; align-items:center; }
+  .nav-btn { padding:8px 16px; border-radius:8px; border:none; cursor:pointer; font-family:'DM Sans',sans-serif; font-size:14px; font-weight:500; transition:all .2s; }
+  .nav-btn.ghost { background:transparent; color:var(--text2); }
+  .nav-btn.ghost:hover { color:var(--text); background:var(--surface2); }
+  .nav-btn.primary { background:var(--accent); color:#000; }
+  .nav-btn.primary:hover { background:var(--accent2); }
+  .nav-btn.outline { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  .nav-btn.outline:hover { background:var(--accent); color:#000; }
+  .cart-btn { position:relative; }
+  .cart-count { position:absolute; top:-6px; right:-6px; background:var(--accent); color:#000; font-size:10px; font-weight:700; width:18px; height:18px; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+
+  /* PAGES */
+  .page { display:none; padding-top:64px; min-height:100vh; }
+  .page.active { display:block; }
+  .container { max-width:1400px; margin:0 auto; padding:40px 24px; }
+
+  /* AUTH PAGE */
+  .auth-wrap { min-height:calc(100vh - 64px); display:flex; align-items:center; justify-content:center; padding:40px 24px; }
+  .auth-card { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:48px; width:100%; max-width:440px; }
+  .auth-card h2 { font-family:'Playfair Display',serif; font-size:32px; margin-bottom:8px; }
+  .auth-card p { color:var(--text2); margin-bottom:32px; }
+  .form-group { margin-bottom:20px; }
+  .form-group label { display:block; font-size:13px; color:var(--text2); margin-bottom:8px; text-transform:uppercase; letter-spacing:1px; }
+  .form-group input, .form-group select, .form-group textarea { width:100%; background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:12px 16px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:15px; transition:border .2s; }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus { outline:none; border-color:var(--accent); }
+  .form-group textarea { resize:vertical; min-height:80px; }
+  .form-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .btn { width:100%; padding:14px; border:none; border-radius:10px; font-family:'DM Sans',sans-serif; font-size:15px; font-weight:600; cursor:pointer; transition:all .2s; }
+  .btn-primary { background:var(--accent); color:#000; }
+  .btn-primary:hover { background:var(--accent2); transform:translateY(-1px); }
+  .btn-secondary { background:var(--surface2); color:var(--text); border:1px solid var(--border); margin-top:12px; }
+  .btn-secondary:hover { border-color:var(--accent); color:var(--accent); }
+  .btn-danger { background:var(--danger); color:#fff; }
+  .auth-toggle { text-align:center; margin-top:24px; color:var(--text2); font-size:14px; }
+  .auth-toggle span { color:var(--accent); cursor:pointer; font-weight:600; }
+
+  /* HERO */
+  .hero { background:linear-gradient(135deg, #0a0a0a 0%, #1a1208 50%, #0a0a0a 100%); padding:80px 24px; text-align:center; position:relative; overflow:hidden; }
+  .hero::before { content:''; position:absolute; inset:0; background:radial-gradient(ellipse at center, rgba(200,169,110,.08) 0%, transparent 70%); pointer-events:none; }
+  .hero h1 { font-family:'Playfair Display',serif; font-size:clamp(48px,8vw,96px); font-weight:900; line-height:1; color:var(--accent); margin-bottom:16px; }
+  .hero p { font-size:18px; color:var(--text2); max-width:500px; margin:0 auto 40px; }
+  .hero-btns { display:flex; gap:16px; justify-content:center; flex-wrap:wrap; }
+
+  /* FILTERS */
+  .filters { background:var(--surface); border-bottom:1px solid var(--border); padding:16px 0; position:sticky; top:64px; z-index:50; }
+  .filters-inner { max-width:1400px; margin:0 auto; padding:0 24px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .filter-select { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:8px 14px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:14px; cursor:pointer; }
+  .filter-select:focus { outline:none; border-color:var(--accent); }
+  .filter-search { flex:1; min-width:200px; background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:8px 14px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:14px; }
+  .filter-search:focus { outline:none; border-color:var(--accent); }
+  .smart-filter-btn { padding:8px 16px; border-radius:8px; border:1px solid var(--accent); background:transparent; color:var(--accent); font-family:'DM Sans',sans-serif; font-size:14px; cursor:pointer; font-weight:500; transition:all .2s; }
+  .smart-filter-btn:hover, .smart-filter-btn.active { background:var(--accent); color:#000; }
+
+  /* PRODUCTS GRID */
+  .products-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:24px; }
+  .product-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; transition:all .3s; cursor:pointer; }
+  .product-card:hover { border-color:var(--accent); transform:translateY(-4px); box-shadow:0 20px 40px rgba(0,0,0,.4); }
+  .product-img { width:100%; height:320px; object-fit:cover; background:var(--surface2); }
+  .product-img-placeholder { width:100%; height:320px; background:var(--surface2); display:flex; align-items:center; justify-content:center; font-size:48px; }
+  .product-info { padding:20px; }
+  .product-category { font-size:11px; text-transform:uppercase; letter-spacing:2px; color:var(--accent); margin-bottom:6px; }
+  .product-name { font-family:'Playfair Display',serif; font-size:18px; margin-bottom:8px; }
+  .product-sizes { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+  .size-tag { padding:3px 10px; background:var(--surface2); border:1px solid var(--border); border-radius:4px; font-size:12px; color:var(--text2); }
+  .size-tag.match { border-color:var(--success); color:var(--success); background:rgba(85,176,85,.1); }
+  .product-price { font-size:20px; font-weight:700; color:var(--accent); }
+  .product-actions { display:flex; gap:8px; margin-top:16px; }
+  .btn-sm { flex:1; padding:10px; border:none; border-radius:8px; font-family:'DM Sans',sans-serif; font-size:13px; font-weight:600; cursor:pointer; transition:all .2s; }
+  .btn-sm.add-cart { background:var(--accent); color:#000; }
+  .btn-sm.add-cart:hover { background:var(--accent2); }
+  .btn-sm.view-detail { background:var(--surface2); color:var(--text); border:1px solid var(--border); }
+  .btn-sm.view-detail:hover { border-color:var(--accent); }
+
+  /* PROFILE PAGE */
+  .profile-layout { display:grid; grid-template-columns:300px 1fr; gap:32px; }
+  .profile-sidebar { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:32px; height:fit-content; position:sticky; top:104px; }
+  .profile-avatar { width:80px; height:80px; border-radius:50%; background:linear-gradient(135deg, var(--accent), var(--accent2)); display:flex; align-items:center; justify-content:center; font-size:32px; margin-bottom:16px; }
+  .profile-name { font-family:'Playfair Display',serif; font-size:22px; margin-bottom:4px; }
+  .profile-email { color:var(--text2); font-size:14px; margin-bottom:24px; }
+  .profile-menu { list-style:none; }
+  .profile-menu li { padding:12px 16px; border-radius:8px; cursor:pointer; font-size:14px; font-weight:500; transition:all .2s; display:flex; align-items:center; gap:10px; }
+  .profile-menu li:hover { background:var(--surface2); }
+  .profile-menu li.active { background:rgba(200,169,110,.15); color:var(--accent); }
+  .profile-content { }
+  .section-title { font-family:'Playfair Display',serif; font-size:28px; margin-bottom:24px; }
+  .measurements-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:16px; margin-bottom:32px; }
+  .measurement-item { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; text-align:center; }
+  .measurement-label { font-size:12px; color:var(--text2); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px; }
+  .measurement-value { font-family:'Playfair Display',serif; font-size:28px; color:var(--accent); }
+  .measurement-unit { font-size:12px; color:var(--text2); }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:28px; margin-bottom:24px; }
+  .card h3 { font-family:'Playfair Display',serif; font-size:20px; margin-bottom:20px; }
+
+  /* WARDROBE */
+  .wardrobe-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:20px; }
+  .wardrobe-item { background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; transition:all .2s; }
+  .wardrobe-item:hover { border-color:var(--accent); }
+  .wardrobe-img { width:100%; height:220px; object-fit:cover; }
+  .wardrobe-img-ph { width:100%; height:220px; background:var(--surface); display:flex; align-items:center; justify-content:center; font-size:40px; }
+  .wardrobe-info { padding:16px; }
+  .wardrobe-name { font-weight:600; margin-bottom:4px; font-size:15px; }
+  .wardrobe-size { font-size:13px; color:var(--accent); margin-bottom:4px; }
+  .wardrobe-note { font-size:12px; color:var(--text2); font-style:italic; }
+  .wardrobe-fit { display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:600; margin-top:6px; }
+  .wardrobe-fit.keng { background:rgba(224,85,85,.15); color:#e05555; border:1px solid rgba(224,85,85,.3); }
+  .wardrobe-fit.tor { background:rgba(85,85,224,.15); color:#8585e0; border:1px solid rgba(85,85,224,.3); }
+  .wardrobe-fit.mos { background:rgba(85,176,85,.15); color:#55b055; border:1px solid rgba(85,176,85,.3); }
+  .add-wardrobe-btn { background:var(--surface2); border:2px dashed var(--border); border-radius:var(--radius); height:280px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; cursor:pointer; transition:all .2s; color:var(--text2); }
+  .add-wardrobe-btn:hover { border-color:var(--accent); color:var(--accent); }
+
+  /* ADMIN PANEL */
+  .admin-tabs { display:flex; gap:8px; margin-bottom:32px; border-bottom:1px solid var(--border); padding-bottom:0; }
+  .admin-tab { padding:12px 20px; border:none; background:transparent; color:var(--text2); font-family:'DM Sans',sans-serif; font-size:14px; font-weight:500; cursor:pointer; border-bottom:2px solid transparent; transition:all .2s; margin-bottom:-1px; }
+  .admin-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+  .admin-tab:hover { color:var(--text); }
+  .admin-panel { display:none; }
+  .admin-panel.active { display:block; }
+  .stats-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); gap:16px; margin-bottom:32px; }
+  .stat-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:24px; }
+  .stat-label { font-size:12px; color:var(--text2); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px; }
+  .stat-value { font-family:'Playfair Display',serif; font-size:32px; color:var(--accent); }
+  .products-table { width:100%; border-collapse:collapse; }
+  .products-table th { text-align:left; padding:12px 16px; border-bottom:1px solid var(--border); font-size:12px; text-transform:uppercase; letter-spacing:1px; color:var(--text2); }
+  .products-table td { padding:14px 16px; border-bottom:1px solid var(--border); font-size:14px; vertical-align:middle; }
+  .products-table tr:hover td { background:var(--surface2); }
+  .table-img { width:50px; height:50px; object-fit:cover; border-radius:6px; background:var(--surface2); }
+  .badge { display:inline-block; padding:3px 10px; border-radius:20px; font-size:11px; font-weight:600; }
+  .badge-active { background:rgba(85,176,85,.15); color:#55b055; border:1px solid rgba(85,176,85,.3); }
+  .badge-inactive { background:rgba(138,134,128,.15); color:var(--text2); border:1px solid var(--border); }
+
+  /* IMAGE UPLOAD */
+  .img-upload-area { border:2px dashed var(--border); border-radius:var(--radius); padding:32px; text-align:center; cursor:pointer; transition:all .2s; }
+  .img-upload-area:hover { border-color:var(--accent); }
+  .img-upload-area.drag { border-color:var(--accent); background:rgba(200,169,110,.05); }
+  .img-preview-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(100px, 1fr)); gap:10px; margin-top:12px; }
+  .img-preview { position:relative; }
+  .img-preview img { width:100%; height:100px; object-fit:cover; border-radius:8px; border:1px solid var(--border); }
+  .img-preview .del { position:absolute; top:4px; right:4px; background:#000; border:none; color:#fff; border-radius:50%; width:20px; height:20px; cursor:pointer; font-size:12px; display:flex; align-items:center; justify-content:center; }
+
+  /* MODAL */
+  .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.8); z-index:200; display:flex; align-items:center; justify-content:center; padding:24px; opacity:0; pointer-events:none; transition:opacity .3s; }
+  .modal-overlay.open { opacity:1; pointer-events:all; }
+  .modal { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:40px; max-width:640px; width:100%; max-height:90vh; overflow-y:auto; transform:scale(.95); transition:transform .3s; }
+  .modal-overlay.open .modal { transform:scale(1); }
+  .modal-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:28px; }
+  .modal-title { font-family:'Playfair Display',serif; font-size:24px; }
+  .modal-close { background:none; border:none; color:var(--text2); font-size:24px; cursor:pointer; }
+  .modal-close:hover { color:var(--text); }
+
+  /* CART SIDEBAR */
+  .cart-overlay { position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:150; opacity:0; pointer-events:none; transition:opacity .3s; }
+  .cart-overlay.open { opacity:1; pointer-events:all; }
+  .cart-sidebar { position:fixed; right:0; top:0; bottom:0; width:400px; background:var(--surface); border-left:1px solid var(--border); z-index:151; transform:translateX(100%); transition:transform .3s; padding:32px; display:flex; flex-direction:column; }
+  .cart-overlay.open .cart-sidebar { transform:translateX(0); }
+  .cart-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; }
+  .cart-header h3 { font-family:'Playfair Display',serif; font-size:22px; }
+  .cart-items { flex:1; overflow-y:auto; }
+  .cart-item { display:flex; gap:14px; padding:16px 0; border-bottom:1px solid var(--border); }
+  .cart-item-img { width:70px; height:70px; object-fit:cover; border-radius:8px; background:var(--surface2); flex-shrink:0; }
+  .cart-item-info { flex:1; }
+  .cart-item-name { font-weight:600; margin-bottom:4px; }
+  .cart-item-size { font-size:13px; color:var(--text2); margin-bottom:4px; }
+  .cart-item-price { color:var(--accent); font-weight:700; }
+  .cart-item-remove { background:none; border:none; color:var(--text2); cursor:pointer; font-size:18px; align-self:center; }
+  .cart-footer { padding-top:20px; border-top:1px solid var(--border); }
+  .cart-total { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
+  .cart-total span:first-child { color:var(--text2); }
+  .cart-total span:last-child { font-family:'Playfair Display',serif; font-size:24px; color:var(--accent); }
+
+  /* PRODUCT DETAIL MODAL */
+  .detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:32px; }
+  .detail-imgs { }
+  .detail-main-img { width:100%; height:360px; object-fit:cover; border-radius:var(--radius); border:1px solid var(--border); margin-bottom:10px; }
+  .detail-thumbs { display:flex; gap:8px; }
+  .detail-thumb { width:70px; height:70px; object-fit:cover; border-radius:8px; border:2px solid var(--border); cursor:pointer; transition:border .2s; }
+  .detail-thumb.active { border-color:var(--accent); }
+  .detail-info { }
+  .detail-category { font-size:12px; text-transform:uppercase; letter-spacing:2px; color:var(--accent); margin-bottom:8px; }
+  .detail-name { font-family:'Playfair Display',serif; font-size:28px; margin-bottom:8px; }
+  .detail-price { font-size:28px; color:var(--accent); font-weight:700; margin-bottom:20px; }
+  .detail-desc { color:var(--text2); font-size:15px; line-height:1.7; margin-bottom:20px; }
+  .size-selector { margin-bottom:20px; }
+  .size-selector-title { font-size:13px; color:var(--text2); text-transform:uppercase; letter-spacing:1px; margin-bottom:10px; }
+  .size-btns { display:flex; gap:8px; flex-wrap:wrap; }
+  .size-btn { padding:8px 16px; border:1px solid var(--border); border-radius:6px; background:transparent; color:var(--text); cursor:pointer; font-family:'DM Sans',sans-serif; font-size:13px; font-weight:500; transition:all .2s; }
+  .size-btn:hover { border-color:var(--accent); }
+  .size-btn.selected { background:var(--accent); border-color:var(--accent); color:#000; }
+  .size-btn.match-size { border-color:var(--success); color:var(--success); }
+  .size-btn.match-size.selected { background:var(--success); color:#fff; }
+  .match-banner { background:rgba(85,176,85,.1); border:1px solid rgba(85,176,85,.3); border-radius:8px; padding:10px 14px; font-size:13px; color:#55b055; margin-bottom:16px; }
+
+  /* FIT TAGS */
+  .fit-selector { display:flex; gap:8px; margin-bottom:20px; }
+  .fit-tag-btn { padding:8px 16px; border-radius:20px; border:1px solid var(--border); background:transparent; color:var(--text2); cursor:pointer; font-size:13px; font-family:'DM Sans',sans-serif; transition:all .2s; }
+  .fit-tag-btn:hover { border-color:var(--accent); color:var(--text); }
+  .fit-tag-btn.selected { border-color:var(--accent); color:var(--accent); background:rgba(200,169,110,.1); }
+
+  /* EMPTY STATE */
+  .empty-state { text-align:center; padding:80px 24px; color:var(--text2); }
+  .empty-state .icon { font-size:64px; margin-bottom:16px; }
+  .empty-state h3 { font-family:'Playfair Display',serif; font-size:24px; color:var(--text); margin-bottom:8px; }
+
+  /* LOADING */
+  .loading { display:flex; align-items:center; justify-content:center; padding:60px; }
+  .spinner { width:40px; height:40px; border:3px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* RESPONSIVE */
+  @media(max-width:768px) {
+    .profile-layout { grid-template-columns:1fr; }
+    .profile-sidebar { position:static; }
+    .detail-grid { grid-template-columns:1fr; }
+    .cart-sidebar { width:100%; }
+    .form-row { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-inner">
+    <div class="logo" onclick="goHome()">MODA</div>
+    <div class="nav-links" id="navLinks">
+      <button class="nav-btn ghost" onclick="showPage('shop')">🛍 Kiyimlar</button>
+      <div id="authButtons">
+        <button class="nav-btn outline" onclick="showPage('auth','login')">Kirish</button>
+        <button class="nav-btn primary" onclick="showPage('auth','register')">Ro'yxatdan o'tish</button>
+      </div>
+      <div id="userButtons" style="display:none;align-items:center;gap:8px">
+        <button class="nav-btn ghost" onclick="showPage('profile','wardrobe')">👗 Shkaf</button>
+        <button class="nav-btn ghost" onclick="showPage('profile','measurements')">📐 Profil</button>
+        <div id="adminNavBtn" style="display:none">
+          <button class="nav-btn ghost" onclick="showPage('admin')">⚙️ Admin</button>
+        </div>
+        <button class="nav-btn ghost cart-btn" onclick="toggleCart()">
+          🛒 <span class="cart-count" id="cartCount">0</span>
+        </button>
+        <button class="nav-btn outline" onclick="logout()">Chiqish</button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- CART OVERLAY -->
+<div class="cart-overlay" id="cartOverlay" onclick="closeCart(event)">
+  <div class="cart-sidebar">
+    <div class="cart-header">
+      <h3>Savat 🛒</h3>
+      <button class="modal-close" onclick="toggleCart()">×</button>
+    </div>
+    <div class="cart-items" id="cartItems"></div>
+    <div class="cart-footer">
+      <div class="cart-total">
+        <span>Jami:</span>
+        <span id="cartTotal">0 so'm</span>
+      </div>
+      <button class="btn btn-primary" onclick="checkout()">Buyurtma berish</button>
+    </div>
+  </div>
+</div>
+
+<!-- AUTH PAGE -->
+<div class="page" id="authPage">
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <!-- LOGIN -->
+      <div id="loginForm">
+        <h2>Xush kelibsiz 👋</h2>
+        <p>Hisobingizga kiring</p>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="email@example.com">
+        </div>
+        <div class="form-group">
+          <label>Parol</label>
+          <input type="password" id="loginPassword" placeholder="••••••••">
+        </div>
+        <button class="btn btn-primary" onclick="login()">Kirish</button>
+        <div class="auth-toggle">
+          Hisob yo'qmi? <span onclick="switchAuth('register')">Ro'yxatdan o'ting</span>
+        </div>
+      </div>
+      <!-- REGISTER -->
+      <div id="registerForm" style="display:none">
+        <h2>Hisob ochish ✨</h2>
+        <p>Yangi hisob yarating</p>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Ism</label>
+            <input type="text" id="regFirstName" placeholder="Ism">
+          </div>
+          <div class="form-group">
+            <label>Familiya</label>
+            <input type="text" id="regLastName" placeholder="Familiya">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="regEmail" placeholder="email@example.com">
+        </div>
+        <div class="form-group">
+          <label>Parol</label>
+          <input type="password" id="regPassword" placeholder="Kamida 6 ta belgi">
+        </div>
+        <div class="form-group">
+          <label>Jinsingiz</label>
+          <select id="regGender">
+            <option value="">Tanlang</option>
+            <option value="erkak">Erkak</option>
+            <option value="ayol">Ayol</option>
+          </select>
+        </div>
+        <p style="font-size:13px;color:var(--text2);margin-bottom:16px;">📐 O'lchamlaringizni keyinroq profildan qo'shishingiz mumkin</p>
+        <button class="btn btn-primary" onclick="register()">Ro'yxatdan o'tish</button>
+        <div class="auth-toggle">
+          Hisobingiz bormi? <span onclick="switchAuth('login')">Kirish</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SHOP PAGE -->
+<div class="page active" id="shopPage">
+  <div style="max-width:1400px;margin:80px auto 0;padding:40px 24px 0">
+    <div style="margin-bottom:32px">
+      <h1 style="font-family:'Playfair Display',serif;font-size:48px;margin-bottom:8px">Yangi Kolleksiya</h1>
+      <p style="color:var(--text2)">Siz uchun tanlangan zamonaviy kiyimlar</p>
+    </div>
+  </div>
+  <div class="filters">
+    <div class="filters-inner">
+      <input class="filter-search" id="searchInput" placeholder="🔍 Kiyim qidirish..." oninput="filterProducts()">
+      <select class="filter-select" id="categoryFilter" onchange="filterProducts()">
+        <option value="">Barcha kategoriyalar</option>
+        <option value="koylak">Ko'ylak</option>
+        <option value="shim">Shim</option>
+        <option value="jacket">Jacket</option>
+        <option value="palto">Palto</option>
+        <option value="sport">Sport</option>
+        <option value="boshqa">Boshqa</option>
+      </select>
+      <select class="filter-select" id="genderFilter" onchange="filterProducts()">
+        <option value="">Jins</option>
+        <option value="erkak">Erkak</option>
+        <option value="ayol">Ayol</option>
+        <option value="unisex">Unisex</option>
+      </select>
+      <select class="filter-select" id="sizeFilter" onchange="filterProducts()">
+        <option value="">O'lcham</option>
+        <option value="XS">XS</option>
+        <option value="S">S</option>
+        <option value="M">M</option>
+        <option value="L">L</option>
+        <option value="XL">XL</option>
+        <option value="XXL">XXL</option>
+      </select>
+      <button class="smart-filter-btn" id="smartFilterBtn" onclick="toggleSmartFilter()" title="Profilingizdagi o'lchamga mos kiyimlar">
+        ✨ Menga Mos
+      </button>
+    </div>
+  </div>
+  <div class="container">
+    <div id="shopLoading" class="loading"><div class="spinner"></div></div>
+    <div id="productsGrid" class="products-grid" style="display:none"></div>
+    <div id="shopEmpty" class="empty-state" style="display:none">
+      <div class="icon">👗</div>
+      <h3>Kiyimlar topilmadi</h3>
+      <p>Boshqa filtrni sinab ko'ring</p>
+    </div>
+  </div>
+</div>
+
+<!-- PROFILE PAGE -->
+<div class="page" id="profilePage">
+  <div class="container">
+    <div class="profile-layout">
+      <div class="profile-sidebar">
+        <div class="profile-avatar" id="profileAvatar">👤</div>
+        <div class="profile-name" id="profileName">Foydalanuvchi</div>
+        <div class="profile-email" id="profileEmail">—</div>
+        <ul class="profile-menu">
+          <li onclick="switchProfileTab('measurements')" id="tab-measurements" class="active">📐 O'lchamlarim</li>
+          <li onclick="switchProfileTab('wardrobe')" id="tab-wardrobe">👗 Shkafim</li>
+          <li onclick="switchProfileTab('orders')" id="tab-orders">📦 Buyurtmalarim</li>
+        </ul>
+      </div>
+      <div class="profile-content">
+        <!-- MEASUREMENTS -->
+        <div id="panel-measurements" class="admin-panel active">
+          <h2 class="section-title">📐 Tana O'lchamlarim</h2>
+          <div class="measurements-grid" id="measurementsDisplay"></div>
+          <div class="card">
+            <h3>O'lchamlarni yangilash</h3>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px">
+              <div class="form-group">
+                <label>Bo'y (sm)</label>
+                <input type="number" id="mHeight" placeholder="170">
+              </div>
+              <div class="form-group">
+                <label>Vazn (kg)</label>
+                <input type="number" id="mWeight" placeholder="65">
+              </div>
+              <div class="form-group">
+                <label>Ko'krak (sm)</label>
+                <input type="number" id="mChest" placeholder="96">
+              </div>
+              <div class="form-group">
+                <label>Bel (sm)</label>
+                <input type="number" id="mWaist" placeholder="78">
+              </div>
+              <div class="form-group">
+                <label>Son (sm)</label>
+                <input type="number" id="mHips" placeholder="98">
+              </div>
+              <div class="form-group">
+                <label>Yelka (sm)</label>
+                <input type="number" id="mShoulders" placeholder="44">
+              </div>
+              <div class="form-group">
+                <label>Uzunlik - ko'ylak (sm)</label>
+                <input type="number" id="mTopLength" placeholder="68">
+              </div>
+              <div class="form-group">
+                <label>Ichki son (sm)</label>
+                <input type="number" id="mInseam" placeholder="76">
+              </div>
+            </div>
+            <button class="btn btn-primary" style="max-width:200px;margin-top:8px" onclick="saveMeasurements()">Saqlash</button>
+          </div>
+        </div>
+        <!-- WARDROBE -->
+        <div id="panel-wardrobe" class="admin-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
+            <h2 class="section-title" style="margin:0">👗 Shkafim</h2>
+            <button class="nav-btn primary" onclick="openWardrobeAdd()">+ Kiyim qo'shish</button>
+          </div>
+          <div class="wardrobe-grid" id="wardrobeGrid">
+            <div class="loading"><div class="spinner"></div></div>
+          </div>
+        </div>
+        <!-- ORDERS -->
+        <div id="panel-orders" class="admin-panel">
+          <h2 class="section-title">📦 Buyurtmalarim</h2>
+          <div id="ordersContent" class="loading"><div class="spinner"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ADMIN PAGE -->
+<div class="page" id="adminPage">
+  <div class="container">
+    <h1 style="font-family:'Playfair Display',serif;font-size:40px;margin-bottom:32px">⚙️ Admin Paneli</h1>
+    <div class="admin-tabs">
+      <button class="admin-tab active" onclick="switchAdminTab('dashboard')">📊 Dashboard</button>
+      <button class="admin-tab" onclick="switchAdminTab('products')">👗 Kiyimlar</button>
+      <button class="admin-tab" onclick="switchAdminTab('add-product')">➕ Kiyim qo'shish</button>
+      <button class="admin-tab" onclick="switchAdminTab('orders')">📦 Buyurtmalar</button>
+    </div>
+    <!-- DASHBOARD -->
+    <div id="admin-dashboard" class="admin-panel active">
+      <div class="stats-grid" id="statsGrid">
+        <div class="stat-card"><div class="stat-label">Jami mahsulotlar</div><div class="stat-value" id="statProducts">—</div></div>
+        <div class="stat-card"><div class="stat-label">Foydalanuvchilar</div><div class="stat-value" id="statUsers">—</div></div>
+        <div class="stat-card"><div class="stat-label">Buyurtmalar</div><div class="stat-value" id="statOrders">—</div></div>
+        <div class="stat-card"><div class="stat-label">Faol mahsulotlar</div><div class="stat-value" id="statActive">—</div></div>
+      </div>
+    </div>
+    <!-- PRODUCTS LIST -->
+    <div id="admin-products" class="admin-panel">
+      <div id="adminProductsContent" class="loading"><div class="spinner"></div></div>
+    </div>
+    <!-- ADD PRODUCT -->
+    <div id="admin-add-product" class="admin-panel">
+      <div class="card" style="max-width:800px">
+        <h3>Yangi Kiyim Qo'shish</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Nomi</label>
+            <input type="text" id="pName" placeholder="Kiyim nomi">
+          </div>
+          <div class="form-group">
+            <label>Narxi (so'm)</label>
+            <input type="number" id="pPrice" placeholder="150000">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Kategoriya</label>
+            <select id="pCategory">
+              <option value="koylak">Ko'ylak</option>
+              <option value="shim">Shim</option>
+              <option value="jacket">Jacket</option>
+              <option value="palto">Palto</option>
+              <option value="sport">Sport</option>
+              <option value="boshqa">Boshqa</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Jins</label>
+            <select id="pGender">
+              <option value="unisex">Unisex</option>
+              <option value="erkak">Erkak</option>
+              <option value="ayol">Ayol</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Tavsif</label>
+          <textarea id="pDescription" placeholder="Kiyim haqida batafsil..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>O'lchamlar (sm da, vergul bilan)</label>
+          <input type="text" id="pSizes" placeholder="XS(80-84), S(84-88), M(88-92), L(92-96), XL(96-100)">
+          <small style="color:var(--text2);font-size:12px;margin-top:4px;display:block">Masalan: S(84-88) — harfli nom va sm oralig'i</small>
+        </div>
+        <div class="form-group">
+          <label>Ko'krak sm oralig'i (min-max)</label>
+          <div class="form-row">
+            <input type="number" id="pChestMin" placeholder="Min sm (masalan 84)">
+            <input type="number" id="pChestMax" placeholder="Max sm (masalan 100)">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Bel sm oralig'i (min-max)</label>
+          <div class="form-row">
+            <input type="number" id="pWaistMin" placeholder="Min sm">
+            <input type="number" id="pWaistMax" placeholder="Max sm">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Rasmlar (galereyadan yuklang)</label>
+          <div class="img-upload-area" id="uploadArea" onclick="document.getElementById('imgInput').click()">
+            <div style="font-size:36px;margin-bottom:8px">📸</div>
+            <div style="font-weight:600">Rasmlarni yuklash</div>
+            <div style="color:var(--text2);font-size:13px;margin-top:4px">Bosing yoki sudrab tashlang</div>
+          </div>
+          <input type="file" id="imgInput" multiple accept="image/*" style="display:none" onchange="handleImgUpload(event)">
+          <div class="img-preview-grid" id="imgPreviews"></div>
+        </div>
+        <div class="form-group">
+          <label>Rang</label>
+          <input type="text" id="pColor" placeholder="Qora, Oq, Ko'k...">
+        </div>
+        <div class="form-group">
+          <label>Brend</label>
+          <input type="text" id="pBrand" placeholder="Brend nomi">
+        </div>
+        <button class="btn btn-primary" onclick="addProduct()">Kiyim qo'shish</button>
+      </div>
+    </div>
+    <!-- ORDERS -->
+    <div id="admin-orders" class="admin-panel">
+      <div id="adminOrdersContent" class="loading"><div class="spinner"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- WARDROBE ADD MODAL -->
+<div class="modal-overlay" id="wardrobeModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title">Shkafga kiyim qo'shish</h2>
+      <button class="modal-close" onclick="closeModal('wardrobeModal')">×</button>
+    </div>
+    <div class="form-group">
+      <label>Kiyim nomi</label>
+      <input type="text" id="wName" placeholder="Masalan: Ko'k ko'ylak">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Kategoriya</label>
+        <select id="wCategory">
+          <option value="koylak">Ko'ylak</option>
+          <option value="shim">Shim</option>
+          <option value="jacket">Jacket</option>
+          <option value="palto">Palto</option>
+          <option value="sport">Sport</option>
+          <option value="boshqa">Boshqa</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>O'lchami (sm yoki harf)</label>
+        <input type="text" id="wSize" placeholder="M yoki 92sm">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Moslik izohi</label>
+      <div class="fit-selector">
+        <button class="fit-tag-btn" onclick="selectFit(this,'mos')">✅ Mos keladi</button>
+        <button class="fit-tag-btn" onclick="selectFit(this,'keng')">↔️ Keng</button>
+        <button class="fit-tag-btn" onclick="selectFit(this,'tor')">↔️ Tor</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Izoh</label>
+      <textarea id="wNote" placeholder="Bu ko'ylak yelkaga mos, lekin belda biroz keng..."></textarea>
+    </div>
+    <div class="form-group">
+      <label>Rasm yuklash (galereyadan)</label>
+      <div class="img-upload-area" onclick="document.getElementById('wardrobeImgInput').click()">
+        <div style="font-size:32px;margin-bottom:6px">📸</div>
+        <div>Rasm tanlash</div>
+      </div>
+      <input type="file" id="wardrobeImgInput" accept="image/*" style="display:none" onchange="handleWardrobeImg(event)">
+      <div id="wardrobeImgPreview" style="margin-top:10px"></div>
+    </div>
+    <button class="btn btn-primary" onclick="saveWardrobeItem()">Saqlash</button>
+  </div>
+</div>
+
+<!-- PRODUCT DETAIL MODAL -->
+<div class="modal-overlay" id="productModal">
+  <div class="modal" style="max-width:900px">
+    <div class="modal-header">
+      <h2 class="modal-title" id="modalProductName">—</h2>
+      <button class="modal-close" onclick="closeModal('productModal')">×</button>
+    </div>
+    <div class="detail-grid" id="productDetailContent"></div>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://kymyqbxbsziexgbzrzaq.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt5bXlxYnhic3ppZXhnYnpyemFxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcwNTQxOTMsImV4cCI6MjA5MjYzMDE5M30.rIZJKnrmQ1owG1O_bk9_o2aIfDK9GOjmdyNJDz4FoZI';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let currentUser = null;
+let currentProfile = null;
+let allProducts = [];
+let cart = JSON.parse(localStorage.getItem('moda_cart') || '[]');
+let uploadedImgFiles = [];
+let wardrobeImgFile = null;
+let selectedFit = 'mos';
+let smartFilterActive = false;
+let selectedSize = null;
+
+// INIT DB TABLES (via RPC or try insert — we rely on manual setup)
+async function initDB() {
+  // Check auth state
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) {
+    currentUser = session.user;
+    await loadProfile();
+  }
+  loadProducts();
+  updateCartUI();
+}
+
+// TOAST
+function toast(msg, type='info') {
+  const el = document.createElement('div');
+  el.className = `toast-item ${type}`;
+  el.textContent = msg;
+  document.getElementById('toast').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+// PAGE ROUTING
+function showPage(page, sub=null) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(page+'Page').classList.add('active');
+  if(page==='profile' && sub) switchProfileTab(sub);
+  if(page==='profile') loadProfilePage();
+  if(page==='admin') loadAdminDashboard();
+  if(page==='shop') loadProducts();
+  window.scrollTo(0,0);
+}
+function goHome() { showPage('shop'); }
+
+// AUTH UI
+function switchAuth(mode) {
+  document.getElementById('loginForm').style.display = mode==='login' ? 'block' : 'none';
+  document.getElementById('registerForm').style.display = mode==='register' ? 'block' : 'none';
+}
+
+function updateNavUI() {
+  if(currentUser) {
+    document.getElementById('authButtons').style.display = 'none';
+    document.getElementById('userButtons').style.display = 'flex';
+    document.getElementById('adminNavBtn').style.display = currentProfile?.role==='admin' ? 'block' : 'none';
+  } else {
+    document.getElementById('authButtons').style.display = 'flex';
+    document.getElementById('userButtons').style.display = 'none';
+  }
+}
+
+// REGISTER
+async function register() {
+  const email = document.getElementById('regEmail').value.trim();
+  const password = document.getElementById('regPassword').value;
+  const firstName = document.getElementById('regFirstName').value.trim();
+  const lastName = document.getElementById('regLastName').value.trim();
+  const gender = document.getElementById('regGender').value;
+  if(!email||!password||!firstName) { toast('Barcha maydonlarni to\'ldiring','error'); return; }
+  const { data, error } = await sb.auth.signUp({ email, password });
+  if(error) { toast(error.message,'error'); return; }
+  if(data.user) {
+    await sb.from('profiles').insert({
+      id: data.user.id, email, first_name: firstName, last_name: lastName,
+      gender, role: 'user', chest:null, waist:null, hips:null, height:null, weight:null, shoulders:null, top_length:null, inseam:null
+    });
+    currentUser = data.user;
+    await loadProfile();
+    toast('Muvaffaqiyatli ro\'yxatdan o\'tdingiz! 🎉','success');
+    showPage('profile','measurements');
+  }
+}
+
+// LOGIN
+async function login() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  if(error) { toast('Email yoki parol noto\'g\'ri','error'); return; }
+  currentUser = data.user;
+  await loadProfile();
+  toast(`Xush kelibsiz, ${currentProfile?.first_name||''}! 👋`,'success');
+  showPage('shop');
+}
+
+// LOGOUT
+async function logout() {
+  await sb.auth.signOut();
+  currentUser = null; currentProfile = null;
+  updateNavUI();
+  showPage('shop');
+  toast('Chiqildingiz');
+}
+
+// LOAD PROFILE
+async function loadProfile() {
+  if(!currentUser) return;
+  const { data } = await sb.from('profiles').select('*').eq('id', currentUser.id).single();
+  currentProfile = data;
+  updateNavUI();
+  if(data) {
+    document.getElementById('profileName').textContent = `${data.first_name||''} ${data.last_name||''}`.trim() || 'Foydalanuvchi';
+    document.getElementById('profileEmail').textContent = data.email || '';
+    document.getElementById('profileAvatar').textContent = (data.first_name||'U')[0].toUpperCase();
+  }
+}
+
+// LOAD PROFILE PAGE
+async function loadProfilePage() {
+  if(!currentUser) { showPage('auth'); return; }
+  await loadProfile();
+  const m = currentProfile;
+  const grid = document.getElementById('measurementsDisplay');
+  const fields = [
+    {label:'Bo\'y', val:m?.height, unit:'sm'},
+    {label:'Vazn', val:m?.weight, unit:'kg'},
+    {label:'Ko\'krak', val:m?.chest, unit:'sm'},
+    {label:'Bel', val:m?.waist, unit:'sm'},
+    {label:'Son', val:m?.hips, unit:'sm'},
+    {label:'Yelka', val:m?.shoulders, unit:'sm'},
+  ];
+  grid.innerHTML = fields.map(f => `
+    <div class="measurement-item">
+      <div class="measurement-label">${f.label}</div>
+      <div class="measurement-value">${f.val||'—'}</div>
+      <div class="measurement-unit">${f.val?f.unit:''}</div>
+    </div>
+  `).join('');
+  // Fill inputs
+  if(m) {
+    document.getElementById('mHeight').value = m.height||'';
+    document.getElementById('mWeight').value = m.weight||'';
+    document.getElementById('mChest').value = m.chest||'';
+    document.getElementById('mWaist').value = m.waist||'';
+    document.getElementById('mHips').value = m.hips||'';
+    document.getElementById('mShoulders').value = m.shoulders||'';
+    document.getElementById('mTopLength').value = m.top_length||'';
+    document.getElementById('mInseam').value = m.inseam||'';
+  }
+  loadWardrobe();
+  loadOrders();
+}
+
+async function saveMeasurements() {
+  const updates = {
+    height: +document.getElementById('mHeight').value||null,
+    weight: +document.getElementById('mWeight').value||null,
+    chest: +document.getElementById('mChest').value||null,
+    waist: +document.getElementById('mWaist').value||null,
+    hips: +document.getElementById('mHips').value||null,
+    shoulders: +document.getElementById('mShoulders').value||null,
+    top_length: +document.getElementById('mTopLength').value||null,
+    inseam: +document.getElementById('mInseam').value||null,
+  };
+  await sb.from('profiles').update(updates).eq('id', currentUser.id);
+  await loadProfile();
+  await loadProfilePage();
+  toast('O\'lchamlar saqlandi ✅','success');
+}
+
+// PROFILE TABS
+function switchProfileTab(tab) {
+  document.querySelectorAll('.profile-menu li').forEach(li => li.classList.remove('active'));
+  document.getElementById('tab-'+tab).classList.add('active');
+  document.querySelectorAll('#profilePage .admin-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-'+tab).classList.add('active');
+}
+
+// WARDROBE
+async function loadWardrobe() {
+  const grid = document.getElementById('wardrobeGrid');
+  if(!currentUser) return;
+  const { data } = await sb.from('wardrobe').select('*').eq('user_id', currentUser.id).order('created_at', {ascending:false});
+  grid.innerHTML = '';
+  const addBtn = document.createElement('div');
+  addBtn.className = 'add-wardrobe-btn';
+  addBtn.innerHTML = '<div style="font-size:40px">👗</div><div style="font-weight:600">Kiyim qo\'shish</div>';
+  addBtn.onclick = openWardrobeAdd;
+  grid.appendChild(addBtn);
+  (data||[]).forEach(item => {
+    const el = document.createElement('div');
+    el.className = 'wardrobe-item';
+    el.innerHTML = `
+      ${item.image_url ? `<img src="${item.image_url}" class="wardrobe-img" onerror="this.style.display='none'">` : `<div class="wardrobe-img-ph">👕</div>`}
+      <div class="wardrobe-info">
+        <div class="wardrobe-name">${item.name}</div>
+        <div class="wardrobe-size">📐 ${item.size||'—'}</div>
+        ${item.fit_note ? `<span class="wardrobe-fit ${item.fit_note}">${item.fit_note==='mos'?'✅ Mos':item.fit_note==='keng'?'↔️ Keng':'↔️ Tor'}</span>` : ''}
+        ${item.note ? `<div class="wardrobe-note">"${item.note}"</div>` : ''}
+        <button onclick="deleteWardrobeItem('${item.id}')" style="margin-top:10px;background:none;border:1px solid var(--border);border-radius:6px;padding:4px 10px;color:var(--text2);cursor:pointer;font-size:12px">🗑 O'chirish</button>
+      </div>
+    `;
+    grid.appendChild(el);
+  });
+}
+
+function openWardrobeAdd() {
+  if(!currentUser) { showPage('auth'); return; }
+  document.getElementById('wardrobeModal').classList.add('open');
+}
+
+function selectFit(btn, fit) {
+  document.querySelectorAll('.fit-tag-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedFit = fit;
+}
+
+async function handleWardrobeImg(e) {
+  wardrobeImgFile = e.target.files[0];
+  if(!wardrobeImgFile) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    document.getElementById('wardrobeImgPreview').innerHTML = `<img src="${ev.target.result}" style="width:100%;max-height:200px;object-fit:cover;border-radius:8px;border:1px solid var(--border)">`;
+  };
+  reader.readAsDataURL(wardrobeImgFile);
+}
+
+async function saveWardrobeItem() {
+  const name = document.getElementById('wName').value.trim();
+  if(!name) { toast('Kiyim nomini kiriting','error'); return; }
+  let image_url = null;
+  if(wardrobeImgFile) {
+    const ext = wardrobeImgFile.name.split('.').pop();
+    const path = `wardrobe/${currentUser.id}/${Date.now()}.${ext}`;
+    const { error:upErr } = await sb.storage.from('images').upload(path, wardrobeImgFile);
+    if(!upErr) {
+      const { data:urlData } = sb.storage.from('images').getPublicUrl(path);
+      image_url = urlData.publicUrl;
+    }
+  }
+  const { error } = await sb.from('wardrobe').insert({
+    user_id: currentUser.id,
+    name,
+    category: document.getElementById('wCategory').value,
+    size: document.getElementById('wSize').value,
+    note: document.getElementById('wNote').value,
+    fit_note: selectedFit,
+    image_url
+  });
+  if(error) { toast('Xatolik: '+error.message,'error'); return; }
+  closeModal('wardrobeModal');
+  wardrobeImgFile = null;
+  document.getElementById('wName').value='';
+  document.getElementById('wNote').value='';
+  document.getElementById('wardrobeImgPreview').innerHTML='';
+  loadWardrobe();
+  toast('Kiyim shkafga qo\'shildi! 👗','success');
+}
+
+async function deleteWardrobeItem(id) {
+  await sb.from('wardrobe').delete().eq('id',id);
+  loadWardrobe();
+  toast('O\'chirildi');
+}
+
+async function loadOrders() {
+  const el = document.getElementById('ordersContent');
+  const { data } = await sb.from('orders').select('*').eq('user_id', currentUser.id).order('created_at',{ascending:false});
+  if(!data||data.length===0) {
+    el.innerHTML = '<div class="empty-state"><div class="icon">📦</div><h3>Buyurtma yo\'q</h3><p>Hali buyurtma bermagansiz</p></div>';
+    return;
+  }
+  el.innerHTML = `<div style="display:flex;flex-direction:column;gap:16px">${data.map(o=>`
+    <div class="card" style="margin:0">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-weight:600;margin-bottom:4px">${o.items?.map?.(i=>i.name).join(', ')||'Buyurtma'}</div>
+          <div style="color:var(--text2);font-size:13px">${new Date(o.created_at).toLocaleDateString('uz-UZ')}</div>
+        </div>
+        <div style="color:var(--accent);font-weight:700">${(o.total_price||0).toLocaleString()} so'm</div>
+      </div>
+    </div>
+  `).join('')}</div>`;
+}
+
+// PRODUCTS
+async function loadProducts() {
+  document.getElementById('shopLoading').style.display='flex';
+  document.getElementById('productsGrid').style.display='none';
+  document.getElementById('shopEmpty').style.display='none';
+  const { data, error } = await sb.from('products').select('*').eq('is_active',true).order('created_at',{ascending:false});
+  allProducts = data || [];
+  document.getElementById('shopLoading').style.display='none';
+  filterProducts();
+}
+
+function filterProducts() {
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  const category = document.getElementById('categoryFilter').value;
+  const gender = document.getElementById('genderFilter').value;
+  const size = document.getElementById('sizeFilter').value;
+  let filtered = allProducts.filter(p => {
+    if(search && !p.name?.toLowerCase().includes(search) && !p.description?.toLowerCase().includes(search)) return false;
+    if(category && p.category !== category) return false;
+    if(gender && p.gender !== gender && p.gender !== 'unisex') return false;
+    if(size && !p.sizes?.includes(size)) return false;
+    if(smartFilterActive && currentProfile) {
+      const chest = currentProfile.chest;
+      if(chest && p.chest_min && p.chest_max) {
+        if(chest < p.chest_min || chest > p.chest_max) return false;
+      }
+    }
+    return true;
+  });
+  renderProducts(filtered);
+}
+
+function renderProducts(products) {
+  const grid = document.getElementById('productsGrid');
+  if(!products.length) {
+    grid.style.display='none';
+    document.getElementById('shopEmpty').style.display='block';
+    return;
+  }
+  document.getElementById('shopEmpty').style.display='none';
+  grid.style.display='grid';
+  grid.innerHTML = products.map(p => {
+    const imgs = p.images || [];
+    const firstImg = imgs[0] || null;
+    const sizesArr = p.sizes ? p.sizes.split(',').map(s=>s.trim()) : [];
+    const matchSizes = currentProfile ? sizesArr.filter(s => isSizeMatch(s, currentProfile)) : [];
+    return `
+      <div class="product-card" onclick="openProductDetail('${p.id}')">
+        ${firstImg ? `<img src="${firstImg}" class="product-img" onerror="this.outerHTML='<div class=\\'product-img-placeholder\\'>👗</div>'">` : '<div class="product-img-placeholder">👗</div>'}
+        <div class="product-info">
+          <div class="product-category">${p.category||''} · ${p.gender||''}</div>
+          <div class="product-name">${p.name}</div>
+          ${sizesArr.length ? `<div class="product-sizes">${sizesArr.slice(0,5).map(s=>`<span class="size-tag ${matchSizes.includes(s)?'match':''}">${s}</span>`).join('')}</div>` : ''}
+          ${matchSizes.length ? '<div style="color:#55b055;font-size:12px;margin-bottom:8px">✅ Razmeringizga mos</div>' : ''}
+          <div class="product-price">${(p.price||0).toLocaleString()} so'm</div>
+          <div class="product-actions">
+            <button class="btn-sm add-cart" onclick="event.stopPropagation();addToCart('${p.id}')">🛒 Savatga</button>
+            <button class="btn-sm view-detail" onclick="event.stopPropagation();openProductDetail('${p.id}')">Ko'rish</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function isSizeMatch(sizeStr, profile) {
+  if(!profile?.chest) return false;
+  const match = sizeStr.match(/\((\d+)-(\d+)\)/);
+  if(match) {
+    const min = parseInt(match[1]), max = parseInt(match[2]);
+    return profile.chest >= min && profile.chest <= max;
+  }
+  return false;
+}
+
+function toggleSmartFilter() {
+  if(!currentUser) { toast('Filtr uchun ro\'yxatdan o\'ting','error'); return; }
+  if(!currentProfile?.chest) { toast('Avval profildan o\'lchamlaringizni kiriting 📐','error'); showPage('profile','measurements'); return; }
+  smartFilterActive = !smartFilterActive;
+  document.getElementById('smartFilterBtn').classList.toggle('active', smartFilterActive);
+  filterProducts();
+  if(smartFilterActive) toast(`✨ Razmeringizga (ko'krak: ${currentProfile.chest}sm) mos kiyimlar ko'rsatilmoqda`,'success');
+}
+
+// PRODUCT DETAIL
+async function openProductDetail(id) {
+  const p = allProducts.find(x=>x.id===id);
+  if(!p) return;
+  document.getElementById('modalProductName').textContent = p.name;
+  const imgs = p.images || [];
+  const sizesArr = p.sizes ? p.sizes.split(',').map(s=>s.trim()) : [];
+  const matchSizes = currentProfile ? sizesArr.filter(s => isSizeMatch(s, currentProfile)) : [];
+  document.getElementById('productDetailContent').innerHTML = `
+    <div class="detail-imgs">
+      <img src="${imgs[0]||''}" class="detail-main-img" id="mainDetailImg" onerror="this.style.display='none'" ${!imgs[0]?'style="display:none"':''}>
+      ${!imgs[0]?'<div style="width:100%;height:360px;background:var(--surface2);border-radius:var(--radius);display:flex;align-items:center;justify-content:center;font-size:80px">👗</div>':''}
+      ${imgs.length>1?`<div class="detail-thumbs">${imgs.map((img,i)=>`<img src="${img}" class="detail-thumb ${i===0?'active':''}" onclick="switchDetailImg(this,'${img}')">`).join('')}</div>`:''}
+    </div>
+    <div class="detail-info">
+      <div class="detail-category">${p.category||''} · ${p.gender||''} ${p.brand?'· '+p.brand:''}</div>
+      <div class="detail-name">${p.name}</div>
+      <div class="detail-price">${(p.price||0).toLocaleString()} so'm</div>
+      ${p.description?`<div class="detail-desc">${p.description}</div>`:''}
+      ${matchSizes.length?`<div class="match-banner">✅ Bu kiyim razmeringizga (ko'krak: ${currentProfile?.chest}sm) mos keladi!</div>`:''}
+      ${sizesArr.length?`<div class="size-selector">
+        <div class="size-selector-title">O'lcham tanlang</div>
+        <div class="size-btns">${sizesArr.map(s=>`<button class="size-btn ${matchSizes.includes(s)?'match-size':''}" onclick="selectSizeBtn(this,'${s}')">${s}</button>`).join('')}</div>
+      </div>`:''}
+      ${p.color?`<div style="margin-bottom:16px;font-size:14px;color:var(--text2)">🎨 Rang: <span style="color:var(--text)">${p.color}</span></div>`:''}
+      <button class="btn btn-primary" onclick="addToCartFromModal('${p.id}')">🛒 Savatga qo'shish</button>
+    </div>
+  `;
+  document.getElementById('productModal').classList.add('open');
+}
+
+function switchDetailImg(thumb, src) {
+  document.getElementById('mainDetailImg').src = src;
+  document.querySelectorAll('.detail-thumb').forEach(t=>t.classList.remove('active'));
+  thumb.classList.add('active');
+}
+
+function selectSizeBtn(btn, size) {
+  document.querySelectorAll('.size-btn').forEach(b=>b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedSize = size;
+}
+
+function addToCartFromModal(id) {
+  addToCart(id, selectedSize);
+  closeModal('productModal');
+  toggleCart();
+}
+
+// CART
+function addToCart(id, size=null) {
+  const p = allProducts.find(x=>x.id===id);
+  if(!p) return;
+  cart.push({ id:p.id, name:p.name, price:p.price, image:p.images?.[0]||null, size });
+  localStorage.setItem('moda_cart', JSON.stringify(cart));
+  updateCartUI();
+  toast(`"${p.name}" savatga qo'shildi 🛒`,'success');
+}
+
+function updateCartUI() {
+  document.getElementById('cartCount').textContent = cart.length;
+  const items = document.getElementById('cartItems');
+  if(!cart.length) {
+    items.innerHTML = '<div class="empty-state" style="padding:40px"><div class="icon">🛒</div><h3>Savat bo\'sh</h3></div>';
+    document.getElementById('cartTotal').textContent = '0 so\'m';
+    return;
+  }
+  items.innerHTML = cart.map((item,i) => `
+    <div class="cart-item">
+      ${item.image ? `<img src="${item.image}" class="cart-item-img" onerror="this.style.display='none'">` : '<div class="cart-item-img" style="display:flex;align-items:center;justify-content:center;font-size:28px">👗</div>'}
+      <div class="cart-item-info">
+        <div class="cart-item-name">${item.name}</div>
+        ${item.size?`<div class="cart-item-size">${item.size}</div>`:''}
+        <div class="cart-item-price">${(item.price||0).toLocaleString()} so'm</div>
+      </div>
+      <button class="cart-item-remove" onclick="removeFromCart(${i})">×</button>
+    </div>
+  `).join('');
+  const total = cart.reduce((sum,i)=>sum+(i.price||0),0);
+  document.getElementById('cartTotal').textContent = total.toLocaleString()+' so\'m';
+}
+
+function removeFromCart(i) {
+  cart.splice(i,1);
+  localStorage.setItem('moda_cart', JSON.stringify(cart));
+  updateCartUI();
+}
+
+function toggleCart() {
+  document.getElementById('cartOverlay').classList.toggle('open');
+}
+
+function closeCart(e) {
+  if(e.target===document.getElementById('cartOverlay')) toggleCart();
+}
+
+async function checkout() {
+  if(!currentUser) { toggleCart(); showPage('auth'); toast('Buyurtma uchun kirish kerak','error'); return; }
+  if(!cart.length) return;
+  const total = cart.reduce((s,i)=>s+(i.price||0),0);
+  const { error } = await sb.from('orders').insert({
+    user_id: currentUser.id,
+    items: cart,
+    total_price: total,
+    status: 'pending'
+  });
+  if(error) { toast('Xatolik: '+error.message,'error'); return; }
+  cart = [];
+  localStorage.setItem('moda_cart', JSON.stringify(cart));
+  updateCartUI();
+  toggleCart();
+  toast('Buyurtmangiz qabul qilindi! 🎉','success');
+}
+
+// ADMIN
+function switchAdminTab(tab) {
+  document.querySelectorAll('.admin-tab').forEach((t,i)=>t.classList.remove('active'));
+  document.querySelectorAll('#adminPage .admin-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('admin-'+tab).classList.add('active');
+  const tabs = ['dashboard','products','add-product','orders'];
+  document.querySelectorAll('.admin-tab')[tabs.indexOf(tab)].classList.add('active');
+  if(tab==='products') loadAdminProducts();
+  if(tab==='orders') loadAdminOrders();
+}
+
+async function loadAdminDashboard() {
+  if(!currentProfile || currentProfile.role !== 'admin') { showPage('shop'); toast('Admin huquqi yo\'q','error'); return; }
+  const [{ count:pc }, { count:uc }, { count:oc }] = await Promise.all([
+    sb.from('products').select('*',{count:'exact',head:true}),
+    sb.from('profiles').select('*',{count:'exact',head:true}),
+    sb.from('orders').select('*',{count:'exact',head:true}),
+  ]);
+  const { count:ac } = await sb.from('products').select('*',{count:'exact',head:true}).eq('is_active',true);
+  document.getElementById('statProducts').textContent = pc||0;
+  document.getElementById('statUsers').textContent = uc||0;
+  document.getElementById('statOrders').textContent = oc||0;
+  document.getElementById('statActive').textContent = ac||0;
+}
+
+async function loadAdminProducts() {
+  const el = document.getElementById('adminProductsContent');
+  el.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+  const { data } = await sb.from('products').select('*').order('created_at',{ascending:false});
+  if(!data?.length) { el.innerHTML='<div class="empty-state"><div class="icon">👗</div><h3>Mahsulot yo\'q</h3></div>'; return; }
+  el.innerHTML = `<div style="overflow-x:auto"><table class="products-table">
+    <thead><tr><th>Rasm</th><th>Nomi</th><th>Narx</th><th>Kategoriya</th><th>Holat</th><th>Amal</th></tr></thead>
+    <tbody>${data.map(p=>`
+      <tr>
+        <td>${p.images?.[0]?`<img src="${p.images[0]}" class="table-img" onerror="this.style.display='none'">`:'<div class="table-img" style="display:flex;align-items:center;justify-content:center">👗</div>'}</td>
+        <td><strong>${p.name}</strong><br><small style="color:var(--text2)">${p.brand||''}</small></td>
+        <td>${(p.price||0).toLocaleString()} so'm</td>
+        <td>${p.category||''}</td>
+        <td><span class="badge ${p.is_active?'badge-active':'badge-inactive'}">${p.is_active?'Faol':'Nofaol'}</span></td>
+        <td>
+          <button onclick="toggleProduct('${p.id}',${p.is_active})" style="background:none;border:1px solid var(--border);border-radius:6px;padding:4px 10px;cursor:pointer;color:var(--text2);font-size:12px">${p.is_active?'Yashirish':'Ko\'rsatish'}</button>
+          <button onclick="deleteProduct('${p.id}')" style="background:none;border:1px solid var(--danger);border-radius:6px;padding:4px 10px;cursor:pointer;color:var(--danger);font-size:12px;margin-left:6px">O'chirish</button>
+        </td>
+      </tr>
+    `).join('')}</tbody>
+  </table></div>`;
+}
+
+async function toggleProduct(id, active) {
+  await sb.from('products').update({is_active:!active}).eq('id',id);
+  loadAdminProducts();
+  loadProducts();
+}
+
+async function deleteProduct(id) {
+  if(!confirm('Rostdan ham o\'chirishni xohlaysizmi?')) return;
+  await sb.from('products').delete().eq('id',id);
+  loadAdminProducts();
+  loadProducts();
+  toast('Mahsulot o\'chirildi');
+}
+
+async function loadAdminOrders() {
+  const el = document.getElementById('adminOrdersContent');
+  el.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+  const { data } = await sb.from('orders').select('*').order('created_at',{ascending:false});
+  if(!data?.length) { el.innerHTML='<div class="empty-state"><div class="icon">📦</div><h3>Buyurtma yo\'q</h3></div>'; return; }
+  el.innerHTML = `<div style="overflow-x:auto"><table class="products-table">
+    <thead><tr><th>Sana</th><th>Mahsulotlar</th><th>Jami</th><th>Holat</th></tr></thead>
+    <tbody>${data.map(o=>`
+      <tr>
+        <td>${new Date(o.created_at).toLocaleDateString('uz-UZ')}</td>
+        <td>${o.items?.map?.(i=>i.name).join(', ')||'—'}</td>
+        <td>${(o.total_price||0).toLocaleString()} so'm</td>
+        <td><span class="badge badge-active">${o.status||'pending'}</span></td>
+      </tr>
+    `).join('')}</tbody>
+  </table></div>`;
+}
+
+// IMAGE UPLOAD FOR PRODUCT
+function handleImgUpload(e) {
+  const files = Array.from(e.target.files);
+  files.forEach(f => uploadedImgFiles.push(f));
+  const preview = document.getElementById('imgPreviews');
+  preview.innerHTML = uploadedImgFiles.map((f,i) => {
+    const url = URL.createObjectURL(f);
+    return `<div class="img-preview"><img src="${url}"><button class="del" onclick="removeImg(${i})">×</button></div>`;
+  }).join('');
+}
+
+function removeImg(i) {
+  uploadedImgFiles.splice(i,1);
+  document.getElementById('imgPreviews').innerHTML = uploadedImgFiles.map((f,j) => {
+    const url = URL.createObjectURL(f);
+    return `<div class="img-preview"><img src="${url}"><button class="del" onclick="removeImg(${j})">×</button></div>`;
+  }).join('');
+}
+
+async function addProduct() {
+  const name = document.getElementById('pName').value.trim();
+  const price = parseFloat(document.getElementById('pPrice').value);
+  if(!name||!price) { toast('Nom va narxni kiriting','error'); return; }
+  // Upload images
+  const imageUrls = [];
+  for(const file of uploadedImgFiles) {
+    const ext = file.name.split('.').pop();
+    const path = `products/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
+    const { error:upErr } = await sb.storage.from('images').upload(path, file);
+    if(!upErr) {
+      const { data:urlData } = sb.storage.from('images').getPublicUrl(path);
+      imageUrls.push(urlData.publicUrl);
+    }
+  }
+  const { error } = await sb.from('products').insert({
+    name,
+    price,
+    category: document.getElementById('pCategory').value,
+    gender: document.getElementById('pGender').value,
+    description: document.getElementById('pDescription').value,
+    sizes: document.getElementById('pSizes').value,
+    chest_min: parseFloat(document.getElementById('pChestMin').value)||null,
+    chest_max: parseFloat(document.getElementById('pChestMax').value)||null,
+    waist_min: parseFloat(document.getElementById('pWaistMin').value)||null,
+    waist_max: parseFloat(document.getElementById('pWaistMax').value)||null,
+    color: document.getElementById('pColor').value,
+    brand: document.getElementById('pBrand').value,
+    images: imageUrls,
+    is_active: true,
+    seller_id: currentUser.id
+  });
+  if(error) { toast('Xatolik: '+error.message,'error'); return; }
+  uploadedImgFiles = [];
+  document.getElementById('imgPreviews').innerHTML='';
+  ['pName','pPrice','pDescription','pSizes','pChestMin','pChestMax','pWaistMin','pWaistMax','pColor','pBrand'].forEach(id=>document.getElementById(id).value='');
+  loadProducts();
+  toast('Kiyim qo\'shildi! 🎉','success');
+  switchAdminTab('products');
+}
+
+// MODALS
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if(e.target === overlay) overlay.classList.remove('open');
+  });
+});
+
+// ADMIN role setter (first user to register can be made admin via Supabase dashboard)
+// Or run: UPDATE profiles SET role='admin' WHERE email='your@email.com';
+
+// AUTH STATE CHANGE
+sb.auth.onAuthStateChange(async (event, session) => {
+  if(session) {
+    currentUser = session.user;
+    await loadProfile();
+  } else {
+    currentUser = null;
+    currentProfile = null;
+    updateNavUI();
+  }
+});
+
+// START
+initDB();
+</script>
+</body>
+</html>
